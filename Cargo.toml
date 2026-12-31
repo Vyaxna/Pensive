@@ -1,0 +1,54 @@
+[package]
+name = "parsa"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Pensive Engineering"]
+description = "Pensive multi-protocol gateway"
+license = "Apache-2.0"
+default-run = "parsa"
+
+[lib]
+name = "parsa"
+path = "src/lib.rs"
+
+[[bin]]
+name = "parsa"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+debug = false
+overflow-checks = true
+
+[dependencies]
+webpki-roots = "1.0"
+tokio = { version = "1.40", default-features = false, features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "signal"] }
+bytes = "1.7"
+ring = "0.17"
+rustls-reality = { version = "=0.22.0", path = "vendor/rustls-reality", features = ["dangerous_configuration"] }
+craftls = { version = "=0.0.2", path = "vendor/craftls" }
+rustls-pki-types = { version = "1.10", features = ["alloc", "std"] }
+x25519-dalek = { version = "2.0", features = ["static_secrets", "zeroize"] }
+rcgen = "0.13"
+argon2 = { version = "0.5", features = ["std", "password-hash"] }
+base64 = "0.22"
+aes = "0.8"
+ctr = "0.9"
+subtle = "2.6"
+zeroize = { version = "1.8", features = ["derive"] }
+parking_lot = "0.12"
+dashmap = "6.1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "std", "json"] }
+h2 = "0.4"
+http = "1.1"
+serde_json = "1.0.157"
+hex = "0.4"
+
+[workspace]
+exclude = ["vendor/craftls", "vendor/rustls-reality", "fuzz"]

@@ -1,0 +1,14 @@
+/target/
+/fuzz/target/
+/data/
+/dist_stage/
+.env
+.env.*
+!.env.example
+*.log
+*.key
+*.pem
+initial_admin_password.txt
+proxy_client_secret.txt
+parsa_state.json
+Parsa-Linux-*.zip*

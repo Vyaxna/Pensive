@@ -1,0 +1,13 @@
+*
+!LICENSE
+!THIRD_PARTY_NOTICES
+!Cargo.lock
+!Cargo.toml
+!vendor/
+!vendor/**
+!src/
+!src/**
+!assets/
+!assets/**
+!.env.example
+!start.sh

@@ -1,0 +1,181 @@
+name: Linux release checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "main"
+      - "master"
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  CC_x86_64_unknown_linux_musl: musl-gcc
+
+jobs:
+  build-musl-package:
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      package-sha256: ${{ steps.package.outputs.sha256 }}
+    name: Build Static x86_64-unknown-linux-musl & Package ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check locked dependency policies
+        run: python3 -I -B .github/scripts/dependency_audit.py
+
+      - name: Install musl-tools and packaging utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools binutils file zip unzip
+
+      - name: Install Rust 1.88.0 with musl target
+        uses: dtolnay/rust-toolchain@b0370f15e7a32973a9170f1a645263f87c5f1d19
+        with:
+          targets: x86_64-unknown-linux-musl
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+
+      - name: Verify version and lockfile
+        run: |
+          test -f Cargo.lock
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+
+      - name: Test dashboard
+        run: node --test tests/dashboard.test.cjs
+
+      - name: Verify start.sh syntax
+        run: sh -n start.sh
+
+      - name: Check formatting
+        run: cargo fmt --package parsa -- --check
+
+      - name: Check all targets
+        run: cargo check --locked --all-targets --all-features
+
+      - name: Run Clippy lints
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Run full test suite
+        run: cargo test --locked --all-targets --all-features
+
+      - name: Build static Linux x86_64 musl release binary
+        run: |
+          export CFLAGS_x86_64_unknown_linux_musl="-ffile-prefix-map=$HOME=/build-home -ffile-prefix-map=$GITHUB_WORKSPACE=/app -ffile-prefix-map=/tmp=/build-tmp"
+          export RUSTFLAGS="--remap-path-prefix=/tmp=/build-tmp --remap-path-prefix=$HOME=/build-home --remap-path-prefix=$GITHUB_WORKSPACE=/app --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/deps"
+          cargo build --release --locked --target x86_64-unknown-linux-musl --bin parsa
+
+      - name: Verify ELF architecture, static linking, and self-test
+        run: |
+          BIN="target/x86_64-unknown-linux-musl/release/parsa"
+          chmod 0755 "$BIN"
+          file "$BIN"
+          file "$BIN" | grep -q "ELF 64-bit LSB"
+          file "$BIN" | grep -q "x86-64"
+          readelf -lW "$BIN" > program-headers.txt
+          readelf -dW "$BIN" > dynamic-section.txt
+          if grep -Eq 'INTERP|NEEDED' program-headers.txt dynamic-section.txt; then
+            echo "Unexpected ELF interpreter or shared library" >&2
+            exit 1
+          fi
+          "$BIN" --self-test
+
+      - name: Assemble Parsa-Linux-x86_64-musl.zip
+        id: package
+        run: |
+          test ! -e dist_stage && test ! -e Parsa-Linux-x86_64-musl.zip || exit 1
+          mkdir -p dist_stage/assets dist_stage/data
+          cp target/x86_64-unknown-linux-musl/release/parsa dist_stage/parsa
+          cp start.sh dist_stage/start.sh
+          cp .env.example dist_stage/.env.example
+          cp Procfile dist_stage/Procfile
+          cp LICENSE THIRD_PARTY_NOTICES dist_stage/
+          cp assets/dashboard.html dist_stage/assets/dashboard.html
+          cp assets/login.html dist_stage/assets/login.html
+          cp assets/style.css dist_stage/assets/style.css
+          cp assets/app.js dist_stage/assets/app.js
+          cp assets/qr.js dist_stage/assets/qr.js
+          cp assets/logo.png dist_stage/assets/logo.png
+          chmod 0644 dist_stage/assets/* dist_stage/LICENSE dist_stage/THIRD_PARTY_NOTICES dist_stage/.env.example dist_stage/Procfile
+          chmod 0755 dist_stage/assets dist_stage/parsa dist_stage/start.sh
+          chmod 0700 dist_stage/data
+          (cd dist_stage && zip -X -r -9 ../Parsa-Linux-x86_64-musl.zip . -x "*.DS_Store")
+          unzip -t Parsa-Linux-x86_64-musl.zip
+          python3 -I -B .github/scripts/verify_package.py
+          sha256sum Parsa-Linux-x86_64-musl.zip > Parsa-Linux-x86_64-musl.zip.sha256
+          echo "sha256=$(cut -d ' ' -f1 Parsa-Linux-x86_64-musl.zip.sha256)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload deployment artifact
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Parsa-Linux-x86_64-musl
+          path: |
+            Parsa-Linux-x86_64-musl.zip
+            Parsa-Linux-x86_64-musl.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-download:
+    if: github.ref_type == 'branch'
+    permissions:
+      actions: read
+    needs: build-musl-package
+    runs-on: ubuntu-latest
+    steps:
+      - &fetch-artifact
+        name: Fetch and verify the exact workflow artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build-musl-package.outputs.artifact-id }}
+          ARCHIVE_SHA256: ${{ needs.build-musl-package.outputs.artifact-digest }}
+        run: |
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$ARCHIVE_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  artifact.zip\n' "$ARCHIVE_SHA256" | sha256sum --check -
+          unzip -q artifact.zip Parsa-Linux-x86_64-musl.zip Parsa-Linux-x86_64-musl.zip.sha256
+      - &verify-package
+        name: Check artifact integrity against the build
+        env:
+          EXPECTED_SHA256: ${{ needs.build-musl-package.outputs.package-sha256 }}
+        run: |
+          printf '%s  %s\n' "$EXPECTED_SHA256" Parsa-Linux-x86_64-musl.zip | cmp - Parsa-Linux-x86_64-musl.zip.sha256
+          sha256sum --check Parsa-Linux-x86_64-musl.zip.sha256
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build-musl-package
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - *fetch-artifact
+      - *verify-package
+      - name: Create a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > existing-tags.txt
+          if grep -Fx -- "$GITHUB_REF_NAME" existing-tags.txt; then
+            echo "Release already exists" >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            Parsa-Linux-x86_64-musl.zip Parsa-Linux-x86_64-musl.zip.sha256

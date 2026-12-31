@@ -1,0 +1,55 @@
+[package]
+name = "parsa-fuzz"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bytes = "1.7"
+parsa = { path = ".." }
+
+[[bin]]
+name = "fuzz_classify_initial_bytes"
+path = "fuzz_targets/fuzz_classify_initial_bytes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_vless_header"
+path = "fuzz_targets/fuzz_vless_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_http1_headers"
+path = "fuzz_targets/fuzz_http1_headers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_dns_response"
+path = "fuzz_targets/fuzz_dns_response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_mtproto_faketls"
+path = "fuzz_targets/fuzz_mtproto_faketls.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_socks5_udp"
+path = "fuzz_targets/fuzz_socks5_udp.rs"
+test = false
+doc = false
+bench = false

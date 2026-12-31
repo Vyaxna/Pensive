@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="referrer" content="same-origin">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pensive</title>
+<link rel="icon" type="image/png" href="/assets/logo.png">
+<link rel="stylesheet" href="/assets/style.css?v=5">
+</head>
+<body class="login-page">
+<div class="login-card">
+  <div class="brand-header">
+    <div class="shield-icon">
+      <img src="/assets/logo.png" alt="Pensive">
+    </div>
+    <div class="brand-name">Pensive</div>
+  </div>
+  <form method="post" action="/login">
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" placeholder="Username" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus>
+    </div>
+    <!--TOTP_FIELD-->
+    <!--LOGIN_ERROR-->
+    <button class="login-submit-btn" type="submit">Sign in <span>&rarr;</span></button>
+  </form>
+</div>
+</body>
+</html>

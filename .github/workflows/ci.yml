@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  verify:
+    name: Rust 1.88 Verification Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.88.0
+        uses: dtolnay/rust-toolchain@b0370f15e7a32973a9170f1a645263f87c5f1d19
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+
+      - name: Verify start.sh POSIX syntax
+        run: sh -n start.sh
+
+      - name: Formatting check
+        run: cargo fmt --package parsa -- --check
+
+      - name: Check locked sources
+        run: cargo check --locked --all-targets --all-features
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Test dashboard
+        run: node --test tests/dashboard.test.cjs
+
+      - name: Test Rust
+        run: cargo test --locked --all-targets --all-features
+
+      - name: Measure parallel downloads and dashboard availability
+        run: |
+          set -euo pipefail
+          binary=$(cargo test --locked --all-features --test protocol_integration --no-run --message-format=json |
+            jq -r 'select(.reason=="compiler-artifact" and .target.name=="protocol_integration" and .profile.test) | .executable')
+          test -x "$binary"
+          /usr/bin/time -f 'Test process including clients and origins. Wall %e s, user %U s, kernel %S s, maximum RSS %M KiB' \
+            "$binary" --exact small_profile_serves_panel_during_parallel_downloads | tee "$RUNNER_TEMP/download-test.log"
+          grep -Fq '1 passed; 0 failed' "$RUNNER_TEMP/download-test.log"
+
+      - name: Self-test
+        run: cargo run --locked --bin parsa -- --self-test
+
+  supply-chain:
+    name: Supply-Chain Security (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check locked dependency policies
+        run: python3 -I -B .github/scripts/dependency_audit.py
