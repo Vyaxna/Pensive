@@ -33,7 +33,7 @@
 
 ## Deployment
 
-1. Download `Parsa-Linux-x86_64-musl.zip` from [Releases](https://github.com/Vyaxna/Pensive/releases). If there is no published release yet, open the latest successful [Linux build](https://github.com/Vyaxna/Pensive/actions/workflows/linux-release.yml), download the artifact, and extract the package ZIP from it.
+1. Download `Parsa-Linux-x86_64-musl.zip` from [Releases](https://github.com/Vyaxna/Pensive/releases).
 2. Upload the package ZIP to your server and extract its contents.
 3. Set the startup command to `sh start.sh` and start the server.
 
