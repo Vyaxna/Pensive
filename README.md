@@ -36,6 +36,7 @@
 1. Download `Parsa-Linux-x86_64-musl.zip` from [Releases](https://github.com/Vyaxna/Pensive/releases).
 2. Upload the package ZIP to your server and extract its contents.
 3. Set the startup command to `sh start.sh` and start the server.
+4. On a fresh install, sign in to the panel with the default username `Parsa` and the generated password in `data/initial_admin_password.txt`.
 
 ## Requirements
 
