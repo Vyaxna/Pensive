@@ -18,7 +18,16 @@ allow = [
 confidence-threshold = 0.8
 
 [bans]
-multiple-versions = "warn"
+multiple-versions = "deny"
+skip = [
+    { name = "bitflags", version = "=1.3.2", reason = "static_init uses 1.x while redox_syscall uses 2.x" },
+    { name = "cfg_aliases", version = "=0.1.1", reason = "static_init_macro uses 0.1 while static_init uses 0.2" },
+    { name = "getrandom", version = "=0.2.17", reason = "ring and rand_core use 0.2 while jobserver uses 0.4" },
+    { name = "hashbrown", version = "=0.14.5", reason = "dashmap uses 0.14 while indexmap uses 0.17" },
+    { name = "syn", version = "=1.0.109", reason = "static_init_macro uses 1.x while tokio-macros uses 3.x" },
+    { name = "syn", version = "=2.0.119", reason = "tracing-attributes and curve25519-dalek-derive use 2.x while serde_derive uses 3.x" },
+    { name = "windows-sys", version = "=0.52.0", reason = "ring uses 0.52 while tokio and mio use 0.61" },
+]
 wildcards = "deny"
 highlight = "all"
 
