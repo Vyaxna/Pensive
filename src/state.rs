@@ -196,6 +196,7 @@ impl Drop for AuthQueueGuard<'_> {
 pub struct AppState {
     pub data_dir: PathBuf,
     pub panel_proxy: Option<(IpAddr, String)>,
+    pub(crate) panel_discovery: Option<crate::panel_edge::Discovery>,
     pub cookie_secure: bool,
     pub allow_open_access: bool,
     pub allow_private_targets: bool,
@@ -400,6 +401,7 @@ impl AppState {
         Ok(Self {
             data_dir: cfg.data_dir,
             panel_proxy: cfg.panel_proxy,
+            panel_discovery: cfg.panel_https_host.map(crate::panel_edge::Discovery::new),
             cookie_secure: cfg.cookie_secure,
             allow_open_access: cfg.allow_open_access,
             allow_private_targets: cfg.allow_private_targets,

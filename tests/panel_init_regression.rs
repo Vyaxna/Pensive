@@ -54,6 +54,7 @@ async fn start_panel_fixture(
         proxy_username_override: Some("proxy".to_string()),
         proxy_password_override: Some(Zeroizing::new("ProxySecret456!".to_string())),
         password_file_used: false,
+        panel_https_host: None,
         panel_proxy: Some(("192.0.2.10".parse().unwrap(), "panel.example".into())),
         public_host_override: Some("127.0.0.1".to_string()),
         cookie_secure,

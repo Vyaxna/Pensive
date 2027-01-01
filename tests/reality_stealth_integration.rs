@@ -67,6 +67,7 @@ async fn start_reality_server(
         proxy_username_override: Some("proxy".to_string()),
         proxy_password_override: Some(Zeroizing::new("ProxySecret456!".to_string())),
         password_file_used: false,
+        panel_https_host: None,
         panel_proxy: None,
         public_host_override: Some("127.0.0.1".to_string()),
         cookie_secure: false,

@@ -52,7 +52,7 @@ pub async fn handle_panel_request<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
-    let is_tls = is_tls
+    let mut is_tls = is_tls
         || trusted_panel_https(
             peer_socket_ip(peer),
             &req.headers,
@@ -95,6 +95,23 @@ where
         }
     };
 
+    if !is_tls && let Some(edge) = &state.panel_discovery {
+        let peer_ip = peer_socket_ip(peer);
+        if body.is_empty()
+            && req.method == "GET"
+            && req.target == "/login"
+            && let Some(reply) = edge.answer(peer_ip, &req.headers)
+        {
+            let response = PanelResponse::with_headers(
+                "200 OK",
+                "text/plain",
+                Vec::new(),
+                vec![("X-Panel-Reply", reply)],
+            );
+            return write_http1_panel_response(&mut stream, &response, true).await;
+        }
+        is_tls = edge.allows(peer_ip, &req.headers);
+    }
     let mut resp = process_panel_request(
         &req.method,
         &req.target,
@@ -176,6 +193,10 @@ fn trusted_panel_https(
     if peer != *ip {
         return false;
     }
+    forwarded_https(headers, host)
+}
+
+pub(crate) fn forwarded_https(headers: &[(String, String)], host: &str) -> bool {
     let unique = |name: &str| {
         let mut values = headers
             .iter()
@@ -227,7 +248,7 @@ async fn process_panel_request(
         return PanelResponse::new(
             "403 Forbidden",
             "text/plain; charset=utf-8",
-            b"HTTPS is required for remote panel access.".to_vec(),
+            b"HTTPS is required for remote panel access. If your host terminates HTTPS, set PARSA_PANEL_HTTPS_HOST to your public panel hostname in .env and restart. Only use a trusted reverse proxy.".to_vec(),
         );
     }
     let (raw_path, query) = match target.split_once('?') {

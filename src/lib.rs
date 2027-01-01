@@ -27,6 +27,7 @@ pub mod panel;
 pub mod panel_api;
 pub mod panel_api_proto;
 mod panel_commit;
+mod panel_edge;
 pub mod panel_http;
 pub mod panel_metrics;
 pub mod panel_payloads;
@@ -208,6 +209,14 @@ pub async fn run_bound_server(
     socket: TcpSocket,
 ) -> std::io::Result<()> {
     let tcp_listener = socket.listen(1024)?;
+    let _panel_verification = state.panel_discovery.as_ref().map(|_| {
+        let panel = Arc::clone(&state);
+        OwnedTask::spawn(async move {
+            if let Some(edge) = &panel.panel_discovery {
+                edge.run(panel.tls_strict_256bit).await;
+            }
+        })
+    });
     let ip_state = Arc::clone(&state);
     let discovery = OwnedTask::spawn(async move {
         ip_state.ensure_public_ip_for_host(None).await;

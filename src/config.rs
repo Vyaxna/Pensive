@@ -277,6 +277,7 @@ pub struct AppConfig {
     pub password_file_used: bool,
     pub public_host_override: Option<String>,
     pub panel_proxy: Option<(IpAddr, String)>,
+    pub panel_https_host: Option<String>,
     pub cookie_secure: bool,
     pub master_key: Option<Zeroizing<String>>,
     pub admin_totp_secret: Option<Zeroizing<String>>,
@@ -496,6 +497,22 @@ impl AppConfig {
             })
             .transpose()?;
         let cookie_secure = parse_bool_env("PARSA_COOKIE_SECURE", &dotenv, true)?;
+        let panel_https_host =
+            get_env_or_dotenv("PARSA_PANEL_HTTPS_HOST", &dotenv).map(|s| s.to_ascii_lowercase());
+        if let Some(host) = &panel_https_host {
+            if panel_proxy.is_some() || !cookie_secure {
+                return Err(
+                    "Panel HTTPS discovery requires secure cookies and no fixed proxy IP".into(),
+                );
+            }
+            if sanitize_and_validate_host(host, 443).as_ref().ok() != Some(host)
+                || !host.contains('.')
+                || host.contains('_')
+                || host.parse::<IpAddr>().is_ok()
+            {
+                return Err("PARSA_PANEL_HTTPS_HOST must be a bare DNS name".into());
+            }
+        }
         let master_key = get_env_or_dotenv("PARSA_MASTER_KEY", &dotenv).map(Zeroizing::new);
         let admin_totp_secret =
             get_env_or_dotenv("PARSA_ADMIN_TOTP_SECRET", &dotenv).map(Zeroizing::new);
@@ -524,6 +541,7 @@ impl AppConfig {
             password_file_used,
             public_host_override,
             panel_proxy,
+            panel_https_host,
             cookie_secure,
             master_key,
             admin_totp_secret,

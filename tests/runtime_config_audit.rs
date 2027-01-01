@@ -37,6 +37,7 @@ fn make_cfg(dir: &Path) -> AppConfig {
         proxy_username_override: Some("proxy".to_string()),
         proxy_password_override: Some(Zeroizing::new("AuditProxy123!".to_string())),
         password_file_used: false,
+        panel_https_host: None,
         panel_proxy: None,
         public_host_override: None,
         cookie_secure: true,
@@ -122,6 +123,10 @@ fn test_dotenv_loading_precedence_and_strict_validation() {
         "PARSA_DOWNLOAD_KIB_PER_SEC=1048577\n",
         "SERVER_PORT=notaport\n",
         "PUBLIC_DOMAIN=bad host/path\n",
+        "PARSA_PANEL_HTTPS_HOST=http://example.org\n",
+        "PARSA_PANEL_HTTPS_HOST=127.0.0.1\n",
+        "PARSA_PANEL_HTTPS_HOST=panel.example.org\nPARSA_COOKIE_SECURE=false\n",
+        "PARSA_PANEL_HTTPS_HOST=panel.example.org\nPUBLIC_DOMAIN=panel.example.org\nPARSA_PANEL_PROXY_IP=192.0.2.10\n",
     ];
     for content in bad_cases {
         let bad_dir = temp_audit_dir("badenv");
